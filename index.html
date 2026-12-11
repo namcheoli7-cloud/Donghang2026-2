@@ -1054,7 +1054,7 @@ function refreshCumInfo(){
 
 // ── 학년/단계 배지 ──
 function getStep(cnt){
-  if(cnt<=0) return {label:'기록 없음',cls:'step-0'};
+  if(cnt<=0) return {label:'누적 없음',cls:'step-0'};
   if(cnt<=2) return {label:`담임 지도 (${cnt}회)`,cls:'step-1'};
   if(cnt===3) return {label:'학년부 지도 (3회)',cls:'step-3'};
   if(cnt===4) return {label:'학생부 지도 (4회)',cls:'step-4'};
@@ -1349,8 +1349,7 @@ function renderGradeRank(grade){
   gradeRecs.forEach(r=>{ if(!studentMap[r.gradeClassNumber]) studentMap[r.gradeClassNumber]={name:r.name, className:r.className}; });
   const students = Object.keys(studentMap)
     .map(id=>({ id, name:studentMap[id].name, className:studentMap[id].className, cnt:counterMap[id]||0 }))
-    .filter(s=>s.cnt>0)
-    .sort((a,b)=> b.cnt-a.cnt);
+    .sort((a,b)=> (b.cnt-a.cnt) || (a.id<b.id?-1:a.id>b.id?1:0)); // 누적 0회(칭찬·누적 안 함만 있는 학생)도 포함
   if(!students.length){ document.getElementById('gradeResult').innerHTML=`<div class="state-msg"><span class="ico">🏆</span>${label}에 누적 기록이 있는 학생이 없습니다.</div>`; return; }
   const cards = students.map((s,i)=>{
     const step=getStep(s.cnt), ccls=cntColorCls(s.cnt);
@@ -1363,7 +1362,7 @@ function renderGradeRank(grade){
     ).join('')}</div>` : '';
     return `<div class="rank-card">
       <div class="rank-top">
-        <span class="rank-num${i<3?' top3':''}">${i+1}</span>
+        <span class="rank-num${(i<3&&s.cnt>0)?' top3':''}">${s.cnt>0?i+1:'–'}</span>
         <span class="student-name">${esc(s.name)}</span>
         <span class="student-num">${esc(s.className)} · ${esc(s.id)}</span>
       </div>
@@ -1641,8 +1640,7 @@ function getRankStudents(recs){
   recs.forEach(r=>{ if(!m[r.gradeClassNumber]) m[r.gradeClassNumber]={name:r.name, className:r.className}; });
   return Object.keys(m)
     .map(id=>({ id, name:m[id].name, className:m[id].className, cnt:counterMap[id]||0 }))
-    .filter(s=>s.cnt>0)
-    .sort((a,b)=> b.cnt-a.cnt);
+    .sort((a,b)=> (b.cnt-a.cnt) || (a.id<b.id?-1:a.id>b.id?1:0)); // 누적 0회(칭찬·누적 안 함만 있는 학생)도 포함
 }
 
 function renderClassRank(grade,cls){
@@ -1662,7 +1660,7 @@ function renderClassRank(grade,cls){
     ).join('')}</div>` : '';
     return `<div class="rank-card">
       <div class="rank-top">
-        <span class="rank-num${i<3?' top3':''}">${i+1}</span>
+        <span class="rank-num${(i<3&&s.cnt>0)?' top3':''}">${s.cnt>0?i+1:'–'}</span>
         <span class="student-name">${esc(s.name)}</span>
         <span class="student-num">${esc(s.id)}</span>
       </div>
@@ -1721,7 +1719,7 @@ function printRank(t){
   const students=getRankStudents(t.recs);
   if(!students.length){ showToast('⚠️ 누적 기록이 있는 학생이 없습니다.','err'); return; }
   const rows=students.map((s,i)=>`<tr>
-    <td>${i+1}</td><td>${esc(s.name)}</td><td>${esc(s.id)}</td><td>${esc(s.className)}</td>
+    <td>${s.cnt>0?i+1:'–'}</td><td>${esc(s.name)}</td><td>${esc(s.id)}</td><td>${esc(s.className)}</td>
     <td>${s.cnt}회</td><td>${esc(getStep(s.cnt).label)}</td><td class="left">${esc(interventionText(s,true))}</td></tr>`).join('');
   const area=document.getElementById('printArea');
   area.classList.remove('print-hide-teacher');
@@ -1762,7 +1760,7 @@ function exportView(scope){
   const rankAoa=[['순위','학번','이름','반','누적횟수','단계','학년부지도','학생부지도','동행프로그램','생교위']];
   students.forEach((s,i)=>{
     const flags=interventionMap[s.id]||{};
-    rankAoa.push([i+1, s.id, s.name, s.className, s.cnt, getStep(s.cnt).label,
+    rankAoa.push([s.cnt>0?i+1:'-', s.id, s.name, s.className, s.cnt, getStep(s.cnt).label,
       ...INTERVENTION_STAGES.map(st=> s.cnt<st.minCnt ? '-' : (flags[st.key] ? '완료' : '미완료'))]);
   });
   const rankWs = XLSX.utils.aoa_to_sheet(rankAoa);

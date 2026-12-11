@@ -806,6 +806,7 @@ function initUiOnce(){
 
   document.querySelectorAll('#inputModeToggle .toggle-btn').forEach(b=> b.addEventListener('click', ()=>setInputMode(b.dataset.mode,b)));
   document.querySelectorAll('#cumToggle .toggle-btn').forEach(b=> b.addEventListener('click', ()=>setCum(b.dataset.cum,b)));
+  document.getElementById('inCategory').addEventListener('change', onCategoryChange);
 
   document.getElementById('searchNum').addEventListener('input', onSearchNumInput);
   document.getElementById('searchName').addEventListener('input', onSearchNameInput);
@@ -1031,10 +1032,23 @@ function renderMultiStudentChips(){
 // ── 동행 누적/상쇄 3단 토글 ──
 let cumValue='YES';
 function setCum(val, el){
-  cumValue=val;
+  cumValue=val; cumAutoSet=false; // 직접 누르면 자동 설정 표시 해제 (onCategoryChange에서 다시 true로 켬)
   document.querySelectorAll('#cumToggle .toggle-btn').forEach(b=>b.classList.remove('ac','ac-danger','ac-ok'));
   if(val==='YES') el.classList.add('ac-danger'); else if(val==='OFFSET') el.classList.add('ac-ok'); else el.classList.add('ac');
   refreshCumInfo();
+}
+// 유형에서 '칭찬'을 고르면 동행 누적 여부를 자동으로 '누적 안 함'으로 바꿈.
+// 자동으로 바꾼 상태에서 다른 유형으로 다시 고르면 기본값 '누적'으로 되돌림 (선생님이 직접 바꾼 값은 건드리지 않음).
+const NO_CUM_CATEGORIES = ['칭찬'];
+let cumAutoSet = false;
+function onCategoryChange(){
+  const cat = document.getElementById('inCategory').value;
+  const btns = document.querySelectorAll('#cumToggle .toggle-btn'); // [0]=누적 안 함, [1]=누적, [2]=상쇄
+  if(NO_CUM_CATEGORIES.includes(cat)){
+    if(cumValue!=='NO'){ setCum('NO', btns[0]); cumAutoSet = true; }
+  } else if(cumAutoSet){
+    setCum('YES', btns[1]); cumAutoSet = false;
+  }
 }
 function refreshCumInfo(){
   const info=document.getElementById('cumAutoInfo');
@@ -1054,7 +1068,7 @@ function refreshCumInfo(){
 
 // ── 학년/단계 배지 ──
 function getStep(cnt){
-  if(cnt<=0) return {label:'누적 없음',cls:'step-0'};
+  if(cnt<=0) return {label:'기록 없음',cls:'step-0'};
   if(cnt<=2) return {label:`담임 지도 (${cnt}회)`,cls:'step-1'};
   if(cnt===3) return {label:'학년부 지도 (3회)',cls:'step-3'};
   if(cnt===4) return {label:'학생부 지도 (4회)',cls:'step-4'};
@@ -1140,7 +1154,7 @@ function resetInputForm(){
   updateDateDay();
   selectPeriodChip('inPeriodChips','inPeriod','');
   document.getElementById('inCategory').value='';
-  resolvedNum=''; hideDupSelect('dupSelect'); cumValue='YES';
+  resolvedNum=''; hideDupSelect('dupSelect'); cumValue='YES'; cumAutoSet=false;
   document.querySelectorAll('#cumToggle .toggle-btn').forEach(b=>b.classList.remove('ac','ac-danger','ac-ok'));
   document.querySelectorAll('#cumToggle .toggle-btn')[1].classList.add('ac-danger');
   refreshCumInfo();
@@ -1349,7 +1363,8 @@ function renderGradeRank(grade){
   gradeRecs.forEach(r=>{ if(!studentMap[r.gradeClassNumber]) studentMap[r.gradeClassNumber]={name:r.name, className:r.className}; });
   const students = Object.keys(studentMap)
     .map(id=>({ id, name:studentMap[id].name, className:studentMap[id].className, cnt:counterMap[id]||0 }))
-    .sort((a,b)=> (b.cnt-a.cnt) || (a.id<b.id?-1:a.id>b.id?1:0)); // 누적 0회(칭찬·누적 안 함만 있는 학생)도 포함
+    .filter(s=>s.cnt>0)
+    .sort((a,b)=> b.cnt-a.cnt);
   if(!students.length){ document.getElementById('gradeResult').innerHTML=`<div class="state-msg"><span class="ico">🏆</span>${label}에 누적 기록이 있는 학생이 없습니다.</div>`; return; }
   const cards = students.map((s,i)=>{
     const step=getStep(s.cnt), ccls=cntColorCls(s.cnt);
@@ -1362,7 +1377,7 @@ function renderGradeRank(grade){
     ).join('')}</div>` : '';
     return `<div class="rank-card">
       <div class="rank-top">
-        <span class="rank-num${(i<3&&s.cnt>0)?' top3':''}">${s.cnt>0?i+1:'–'}</span>
+        <span class="rank-num${i<3?' top3':''}">${i+1}</span>
         <span class="student-name">${esc(s.name)}</span>
         <span class="student-num">${esc(s.className)} · ${esc(s.id)}</span>
       </div>
@@ -1640,7 +1655,8 @@ function getRankStudents(recs){
   recs.forEach(r=>{ if(!m[r.gradeClassNumber]) m[r.gradeClassNumber]={name:r.name, className:r.className}; });
   return Object.keys(m)
     .map(id=>({ id, name:m[id].name, className:m[id].className, cnt:counterMap[id]||0 }))
-    .sort((a,b)=> (b.cnt-a.cnt) || (a.id<b.id?-1:a.id>b.id?1:0)); // 누적 0회(칭찬·누적 안 함만 있는 학생)도 포함
+    .filter(s=>s.cnt>0)
+    .sort((a,b)=> b.cnt-a.cnt);
 }
 
 function renderClassRank(grade,cls){
@@ -1660,7 +1676,7 @@ function renderClassRank(grade,cls){
     ).join('')}</div>` : '';
     return `<div class="rank-card">
       <div class="rank-top">
-        <span class="rank-num${(i<3&&s.cnt>0)?' top3':''}">${s.cnt>0?i+1:'–'}</span>
+        <span class="rank-num${i<3?' top3':''}">${i+1}</span>
         <span class="student-name">${esc(s.name)}</span>
         <span class="student-num">${esc(s.id)}</span>
       </div>
@@ -1719,7 +1735,7 @@ function printRank(t){
   const students=getRankStudents(t.recs);
   if(!students.length){ showToast('⚠️ 누적 기록이 있는 학생이 없습니다.','err'); return; }
   const rows=students.map((s,i)=>`<tr>
-    <td>${s.cnt>0?i+1:'–'}</td><td>${esc(s.name)}</td><td>${esc(s.id)}</td><td>${esc(s.className)}</td>
+    <td>${i+1}</td><td>${esc(s.name)}</td><td>${esc(s.id)}</td><td>${esc(s.className)}</td>
     <td>${s.cnt}회</td><td>${esc(getStep(s.cnt).label)}</td><td class="left">${esc(interventionText(s,true))}</td></tr>`).join('');
   const area=document.getElementById('printArea');
   area.classList.remove('print-hide-teacher');
@@ -1760,7 +1776,7 @@ function exportView(scope){
   const rankAoa=[['순위','학번','이름','반','누적횟수','단계','학년부지도','학생부지도','동행프로그램','생교위']];
   students.forEach((s,i)=>{
     const flags=interventionMap[s.id]||{};
-    rankAoa.push([s.cnt>0?i+1:'-', s.id, s.name, s.className, s.cnt, getStep(s.cnt).label,
+    rankAoa.push([i+1, s.id, s.name, s.className, s.cnt, getStep(s.cnt).label,
       ...INTERVENTION_STAGES.map(st=> s.cnt<st.minCnt ? '-' : (flags[st.key] ? '완료' : '미완료'))]);
   });
   const rankWs = XLSX.utils.aoa_to_sheet(rankAoa);
